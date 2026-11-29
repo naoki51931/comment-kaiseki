@@ -49,3 +49,5 @@ jobs:
             exit 1
           fi
           gh release create "$tag" release/*.apk --target "$GITHUB_SHA" --prerelease --title "Kifu Comment Lab Mobile v0.1.0 (Preview)" --notes "Android preview APK (development signing). Offline notation comments and optional Web connection. Suisho engine, evaluation graph and iOS binary are not included. Real-device verification pending."
+
+# Trigger initial Android release build.
