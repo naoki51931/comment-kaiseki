@@ -45,9 +45,22 @@ jobs:
           assert s.count(marker)==1, 'Unexpected Expo package registration template'
           p.write_text(s.replace(marker, marker+'\n              add(SuishoEnginePackage())'))
           PY
+      - name: Build and package ARM64 engine
+        run: |
+          git clone https://github.com/yaneurao/YaneuraOu.git engine
+          git -C engine checkout eb2856f91e6088e5b8c1216e3d84d0563f7cd85f
+          NDK=$(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          CXX="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang++"
+          sed -i 's/-lpthread//g' engine/source/Makefile
+          make -C engine/source -j2 normal COMPILER="$CXX" TARGET_CPU=ARMV8 YANEURAOU_EDITION=YANEURAOU_ENGINE_NNUE EXTRA_LDFLAGS=-static-libstdc++
+          dest=mobile/android/app/src/main/jniLibs/arm64-v8a
+          mkdir -p "$dest"
+          cp engine/source/YaneuraOu-by-gcc "$dest/libyaneuraou.so"
+          readelf -h "$dest/libyaneuraou.so" | grep AArch64
+          cp engine/Copying.txt mobile/android/app/src/main/assets/YaneuraOu-Copying.txt 2>/dev/null || true
       - name: Build standalone APK
         working-directory: mobile/android
-        run: ./gradlew assembleRelease --no-daemon
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a -Pexpo.useLegacyPackaging=true
       - name: Prepare APK
         run: |
           mkdir -p release
