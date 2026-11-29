@@ -48,11 +48,11 @@ class SuishoEngineModule(private val context: ReactApplicationContext): ReactCon
     @ReactMethod fun start(promise: Promise) {
         worker.execute {
             try {
-                check(process == null) { "Engine already started" }
+                check(process == null) { "解析エンジンは既に起動しています" }
                 val executable = File(context.applicationInfo.nativeLibraryDir, "libyaneuraou.so")
                 val eval = File(context.filesDir, "eval/nn.bin")
-                check(executable.canExecute()) { "Engine binary unavailable" }
-                check(eval.isFile && eval.length() == 64217066L) { "Suisho5 evaluation file unavailable" }
+                check(executable.canExecute()) { "解析エンジンが見つかりません。最新版のアプリをインストールしてください。" }
+                check(eval.isFile && eval.length() == 64217066L) { "水匠5の評価関数が未導入、または破損しています。「水匠5 評価関数を選択」から解凍済みの nn.bin を選択してください。" }
                 val p = ProcessBuilder(executable.absolutePath).directory(context.filesDir).redirectErrorStream(true).start()
                 process = p
                 writer = p.outputStream.bufferedWriter()
