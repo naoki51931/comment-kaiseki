@@ -1,0 +1,32 @@
+name: Suisho engine check
+on:
+  workflow_dispatch:
+  push:
+    branches: [mobile-offline]
+    paths:
+      - '.github/workflows/suisho-engine-check.yml'
+permissions:
+  contents: read
+jobs:
+  arm64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Fetch pinned YaneuraOu
+        run: |
+          git clone https://github.com/yaneurao/YaneuraOu.git engine
+          git -C engine checkout eb2856f91e6088e5b8c1216e3d84d0563f7cd85f
+      - name: Build Android ARM64
+        run: |
+          NDK=$(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          CXX="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang++"
+          test -x "$CXX"
+          make -C engine/source -j2 normal COMPILER="$CXX" TARGET_CPU=ARMV8 YANEURAOU_EDITION=YANEURAOU_ENGINE_NNUE EXTRA_LDFLAGS=-static-libstdc++
+          file engine/source/YaneuraOu-by-gcc
+          readelf -h engine/source/YaneuraOu-by-gcc | grep AArch64
+      - name: Fetch evaluation for compatibility inspection
+        run: |
+          curl -fL --retry 3 https://github.com/yaneurao/YaneuraOu/releases/download/suisho5/Suisho5.7z -o suisho.7z
+          7z x suisho.7z -oeval
+          find eval -iname nn.bin -print | grep .
+          find eval -iname nn.bin -exec sha256sum {} \\;
