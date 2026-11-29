@@ -33,3 +33,52 @@ jobs:
           find eval -iname nn.bin -print | grep .
           test -s eval/nn.bin
           sha256sum eval/nn.bin
+      - name: Build Linux reference engine
+        run: |
+          git -C engine reset --hard HEAD
+          git -C engine clean -fdx
+          make -C engine/source -j2 normal COMPILER=clang++ TARGET_CPU=AVX2 YANEURAOU_EDITION=YANEURAOU_ENGINE_NNUE
+      - name: Verify real Suisho USI search on Linux
+        run: |
+          python3 - <<'PY'
+          import subprocess, threading, queue, re
+          p = subprocess.Popen(['./engine/source/YaneuraOu-by-gcc'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+          q = queue.Queue()
+          def reader():
+              for line in p.stdout:
+                  print(line.rstrip(), flush=True)
+                  q.put(line.strip())
+              q.put(None)
+          threading.Thread(target=reader, daemon=True).start()
+          def send(s):
+              p.stdin.write(s+'\n')
+              p.stdin.flush()
+          def wait(prefix):
+              import time
+              end=time.monotonic()+90
+              lines=[]
+              while True:
+                  line=q.get(timeout=max(0.01,end-time.monotonic()))
+                  if line is None: raise RuntimeError('engine exited')
+                  if re.search(r'(failed to (load|read|open)|eval.*(mismatch|error)|error.*eval)',line,re.I): raise RuntimeError(line)
+                  lines.append(line)
+                  if line.startswith(prefix): return lines
+          try:
+              send('usi')
+              wait('usiok')
+              send('setoption name EvalDir value eval')
+              send('setoption name Threads value 1')
+              send('setoption name USI_Hash value 64')
+              send('isready')
+              wait('readyok')
+              for pos in ['position startpos','position startpos moves 7g7f 3c3d']:
+                  send(pos)
+                  send('go nodes 10000')
+                  lines=wait('bestmove ')
+                  assert any(re.search(r'\bscore (cp|mate) ',s) for s in lines), 'missing score'
+                  assert re.match(r'bestmove (?:[1-9][a-i][1-9][a-i]\+?|[PLNSGBR]\*[1-9][a-i])(?: |$)',lines[-1]), lines[-1]
+              send('quit')
+              assert p.wait(timeout=10)==0
+          finally:
+              if p.poll() is None: p.kill()
+          PY
