@@ -31,4 +31,5 @@ jobs:
           curl -fL --retry 3 https://github.com/yaneurao/YaneuraOu/releases/download/suisho5/Suisho5.7z -o suisho.7z
           7z x suisho.7z -oeval
           find eval -iname nn.bin -print | grep .
-          find eval -iname nn.bin -exec sha256sum {} \\;
+          test -s eval/nn.bin
+          sha256sum eval/nn.bin
