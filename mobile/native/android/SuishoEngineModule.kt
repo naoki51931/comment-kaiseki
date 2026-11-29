@@ -13,6 +13,38 @@ class SuishoEngineModule(private val context: ReactApplicationContext): ReactCon
     override fun getName() = "SuishoEngine"
     @ReactMethod fun addListener(name: String) {}
     @ReactMethod fun removeListeners(count: Int) {}
+    @ReactMethod fun importEvaluation(uri: String, promise: Promise) {
+        worker.execute {
+            val dir = File(context.filesDir, "eval")
+            val tmp = File(dir, "nn.bin.tmp")
+            try {
+                check(process == null) { "解析中は評価関数を変更できません" }
+                dir.mkdirs()
+                val source = android.net.Uri.parse(uri)
+                val input = context.contentResolver.openInputStream(source)
+                    ?: error("評価関数を開けません")
+                input.use { stream ->
+                    tmp.outputStream().use { out ->
+                        val buffer = ByteArray(65536)
+                        var total = 0L
+                        while (true) {
+                            val n = stream.read(buffer)
+                            if (n < 0) break
+                            total += n
+                            check(total <= 64217066L) { "評価関数のサイズが違います" }
+                            out.write(buffer, 0, n)
+                        }
+                        check(total == 64217066L) { "評価関数のサイズが違います" }
+                    }
+                }
+                check(tmp.renameTo(File(dir, "nn.bin"))) { "評価関数を保存できません" }
+                promise.resolve(null)
+            } catch (e: Exception) {
+                tmp.delete()
+                promise.reject("EVAL_IMPORT", e)
+            }
+        }
+    }
     @ReactMethod fun start(promise: Promise) {
         worker.execute {
             try {
