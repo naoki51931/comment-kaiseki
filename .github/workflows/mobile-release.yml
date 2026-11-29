@@ -32,6 +32,19 @@ jobs:
           npm install --no-audit --no-fund
           npm test
           npx expo prebuild --platform android --non-interactive
+      - name: Register Android native module
+        working-directory: mobile
+        run: |
+          dest=android/app/src/main/java/com/kifucommentlab/mobile
+          cp native/android/*.kt "$dest/"
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('android/app/src/main/java/com/kifucommentlab/mobile/MainApplication.kt')
+          s=p.read_text()
+          marker='PackageList(this).packages.apply {'
+          assert s.count(marker)==1, 'Unexpected Expo package registration template'
+          p.write_text(s.replace(marker, marker+'\n              add(SuishoEnginePackage())'))
+          PY
       - name: Build standalone APK
         working-directory: mobile/android
         run: ./gradlew assembleRelease --no-daemon
