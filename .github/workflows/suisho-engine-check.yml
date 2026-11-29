@@ -26,6 +26,11 @@ jobs:
           make -C engine/source -j2 normal COMPILER="$CXX" TARGET_CPU=ARMV8 YANEURAOU_EDITION=YANEURAOU_ENGINE_NNUE EXTRA_LDFLAGS=-static-libstdc++
           file engine/source/YaneuraOu-by-gcc
           readelf -h engine/source/YaneuraOu-by-gcc | grep AArch64
+      - name: Preserve Android engine
+        run: |
+          mkdir -p android-engine
+          cp engine/source/YaneuraOu-by-gcc android-engine/libyaneuraou.so
+          sha256sum android-engine/libyaneuraou.so
       - name: Fetch evaluation for compatibility inspection
         run: |
           curl -fL --retry 3 https://github.com/yaneurao/YaneuraOu/releases/download/suisho5/Suisho5.7z -o suisho.7z
@@ -82,3 +87,10 @@ jobs:
           finally:
               if p.poll() is None: p.kill()
           PY
+      - name: Upload verified Android engine
+        uses: actions/upload-artifact@v4
+        with:
+          name: yaneuraou-android-arm64
+          path: android-engine/libyaneuraou.so
+          if-no-files-found: error
+          retention-days: 7
