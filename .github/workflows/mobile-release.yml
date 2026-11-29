@@ -81,15 +81,14 @@ jobs:
         with:
           name: KifuCommentLab-Android
           path: release/*.apk
-      - name: Publish prerelease
+      - name: Publish stable GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag=v0.1.0-mobile
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" release/*.apk --clobber
-            exit 0
+            gh release edit "$tag" --prerelease=false --draft=false --latest --title "Kifu Comment Lab Mobile v0.1.0" --notes "Android ARM64 APK. Includes YaneuraOu USI engine and local evaluation import. Suisho evaluation file must be supplied separately. Development signing; Android real-device verification pending. iOS binary not included."
+          else
+            gh release create "$tag" release/*.apk --target "$GITHUB_SHA" --latest --title "Kifu Comment Lab Mobile v0.1.0" --notes "Android ARM64 APK. Includes YaneuraOu USI engine and local evaluation import. Suisho evaluation file must be supplied separately. Development signing; Android real-device verification pending. iOS binary not included."
           fi
-          gh release create "$tag" release/*.apk --target "$GITHUB_SHA" --prerelease --title "Kifu Comment Lab Mobile v0.1.0 (Preview)" --notes "Android preview APK (development signing). Offline notation comments and optional Web connection. Suisho engine, evaluation graph and iOS binary are not included. Real-device verification pending."
-
-# Trigger initial Android release build.
