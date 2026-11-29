@@ -17,7 +17,9 @@ function analyzePosition(input){
  else{if(!m[5])throw Error(ply+'手目: 移動元が必要です');const from=m[5]+','+m[6],piece=board.get(from);if(!piece||piece.s!==s||piece.p!==p)throw Error(ply+'手目: 移動元の駒が一致しません');board.delete(from);const promote=m[4]==='成';if(promote&&!['P','L','N','S','B','R'].includes(p))throw Error('成りが不正');board.set(key,{p:promote?'+'+p:p,s});if(promote)msg.push('駒を成った');if(target){const base=target.p.replace('+','');hands[s][base]=(hands[s][base]||0)+1;msg.push('相手の駒を獲得（'+target.p+'）')}}
  prev=dest;
  let score=0;for(const v of board.values())score+=(v.s===0?1:-1)*values[v.p];for(let side=0;side<2;side++)for(const [p,n] of Object.entries(hands[side]))score+=(side===0?1:-1)*values[p]*n;
- rows.push({ply,move:m[0].trim().replace(/^\d+\s+/,''),material:score,comment:(msg.join('。')||'駒を移動')+'。駒の損得: '+(score>0?'先手 +'+score:score<0?'後手 +'+(-score):'互角')+'（探索評価ではありません）'});
+ const rank=y=>'abcdefghi'[Number(y)-1];
+ const usi=drop?p+'*'+dest[0]+rank(dest[1]):m[5]+rank(m[6])+dest[0]+rank(dest[1])+(m[4]==='成'?'+':'');
+ rows.push({ply,usi,move:m[0].trim().replace(/^\d+\s+/,''),material:score,comment:(msg.join('。')||'駒を移動')+'。駒の損得: '+(score>0?'先手 +'+score:score<0?'後手 +'+(-score):'互角')+'（探索評価ではありません）'});
  }
  if(!rows.length)throw Error('平手KIF棋譜を入力してください');return rows;
 }
