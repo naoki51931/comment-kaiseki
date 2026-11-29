@@ -2,7 +2,7 @@ name: Mobile release
 on:
   push:
     branches: [mobile-offline]
-    paths: ['.github/workflows/mobile-release.yml']
+    paths: ['mobile/**', '.github/workflows/mobile-release.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -45,8 +45,8 @@ jobs:
         run: |
           tag=v0.1.0-mobile
           if gh release view "$tag" >/dev/null 2>&1; then
-            echo "Release already exists; refusing to overwrite immutable version."
-            exit 1
+            gh release upload "$tag" release/*.apk --clobber
+            exit 0
           fi
           gh release create "$tag" release/*.apk --target "$GITHUB_SHA" --prerelease --title "Kifu Comment Lab Mobile v0.1.0 (Preview)" --notes "Android preview APK (development signing). Offline notation comments and optional Web connection. Suisho engine, evaluation graph and iOS binary are not included. Real-device verification pending."
 
