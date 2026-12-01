@@ -11,6 +11,7 @@
       "bundleIdentifier": "com.kifucommentlab.mobile",
       "supportsTablet": true,
       "buildNumber": "1"
-    }
+    },
+    "icon": "./assets/icon.png"
   }
 }
