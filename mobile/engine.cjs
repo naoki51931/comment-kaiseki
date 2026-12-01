@@ -23,11 +23,12 @@ function request(transport,command,done,timeout=10000){
  });
 }
 async function initialize(t,multiPV=1){await request(t,'usi',l=>l==='usiok');if(multiPV===3)t.send('setoption name MultiPV value 3');await request(t,'isready',l=>l==='readyok');t.send('usinewgame')}
-async function evaluate(t,moves,nodes=10000){
+async function evaluate(t,moves,nodes=10000,thinkMs=0){
+ if(!Number.isSafeInteger(thinkMs)||thinkMs<0||thinkMs>120000)throw new Error('探索時間が不正です');
  if(!Number.isSafeInteger(nodes)||nodes<1||nodes>1000000)throw new Error('Invalid nodes');
  if(!moves.every(m=>/^(?:[1-9][a-i][1-9][a-i]\+?|[PLNSGBR]\*[1-9][a-i])$/.test(m)))throw new Error('Invalid move');
  t.send('position startpos'+(moves.length?' moves '+moves.join(' '):''));
- const r=await request(t,'go nodes '+nodes,l=>l.startsWith('bestmove '));
+ const r=await request(t,thinkMs?'go movetime '+thinkMs:'go nodes '+nodes,l=>l.startsWith('bestmove '),thinkMs?thinkMs+15000:10000);
  if(!r.info)throw new Error('評価値がありません');
  return {...r.info,bestmove:r.line.split(/\s+/)[1],candidates:r.candidates};
 }
