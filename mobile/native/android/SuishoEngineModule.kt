@@ -45,6 +45,15 @@ class SuishoEngineModule(private val context: ReactApplicationContext): ReactCon
             }
         }
     }
+    @ReactMethod fun isReady(promise: Promise) {
+        worker.execute {
+            try {
+                val executable = File(context.applicationInfo.nativeLibraryDir, "libyaneuraou.so")
+                val eval = File(context.filesDir, "eval/nn.bin")
+                promise.resolve(executable.canExecute() && eval.isFile && eval.length() == 64217066L)
+            } catch (e: Exception) { promise.reject("ENGINE_CHECK", e) }
+        }
+    }
     @ReactMethod fun start(promise: Promise) {
         worker.execute {
             try {
