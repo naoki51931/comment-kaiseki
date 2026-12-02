@@ -72,6 +72,10 @@ jobs:
           cp engine/Copying.txt "$dest/COPYING" 
           printf '%s\n' 'Suisho5 evaluation: TayaYan; GPLv3; https://github.com/yaneurao/YaneuraOu/releases/tag/suisho5' 'Engine source: https://github.com/yaneurao/YaneuraOu/tree/eb2856f91e6088e5b8c1216e3d84d0563f7cd85f' 'Evaluation source: https://github.com/HiraokaTakuya/get_suisho5_nn' > "$dest/NOTICE.txt"
       - uses: gradle/actions/setup-gradle@v4
+      - name: Configure Maven Central mirror
+        run: |
+          mkdir -p "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+          cp mobile/gradle/central-mirror.init.gradle "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d/central-mirror.init.gradle"
       - name: Build standalone APK
         working-directory: mobile/android
         shell: bash
@@ -84,7 +88,7 @@ jobs:
             if ! grep -Eiq '429|Too Many Requests' "$RUNNER_TEMP/gradle-build.log" || [ "$attempt" -eq 4 ]; then
               exit 1
             fi
-            sleep "$((attempt * 60))"
+            sleep "$((attempt * 90))"
           done
       - name: Prepare APK
         run: |
