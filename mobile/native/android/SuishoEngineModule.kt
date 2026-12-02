@@ -45,11 +45,29 @@ class SuishoEngineModule(private val context: ReactApplicationContext): ReactCon
             }
         }
     }
+    private fun ensureEvaluation(): File {
+        val dir = File(context.filesDir, "eval")
+        val eval = File(dir, "nn.bin")
+        if (!eval.isFile || eval.length() != 64217066L) {
+            dir.mkdirs()
+            val tmp = File(dir, "nn.bin.bundle.tmp")
+            try {
+                context.assets.open("eval/nn.bin").use { input ->
+                    tmp.outputStream().use { output -> input.copyTo(output) }
+                }
+                check(tmp.length() == 64217066L) { "同梱評価関数のサイズが違います" }
+                check(tmp.renameTo(eval)) { "同梱評価関数を保存できません" }
+            } finally { tmp.delete() }
+        }
+        val options = File(dir, "eval_options.txt")
+        if (!options.isFile) options.writeText("FV_SCALE = 24\n")
+        return eval
+    }
     @ReactMethod fun isReady(promise: Promise) {
         worker.execute {
             try {
                 val executable = File(context.applicationInfo.nativeLibraryDir, "libyaneuraou.so")
-                val eval = File(context.filesDir, "eval/nn.bin")
+                val eval = ensureEvaluation()
                 promise.resolve(executable.canExecute() && eval.isFile && eval.length() == 64217066L)
             } catch (e: Exception) { promise.reject("ENGINE_CHECK", e) }
         }
@@ -59,7 +77,7 @@ class SuishoEngineModule(private val context: ReactApplicationContext): ReactCon
             try {
                 check(process == null) { "解析エンジンは既に起動しています" }
                 val executable = File(context.applicationInfo.nativeLibraryDir, "libyaneuraou.so")
-                val eval = File(context.filesDir, "eval/nn.bin")
+                val eval = ensureEvaluation()
                 check(executable.canExecute()) { "解析エンジンが見つかりません。最新版のアプリをインストールしてください。" }
                 check(eval.isFile && eval.length() == 64217066L) { "水匠5の評価関数が未導入、または破損しています。「水匠5 評価関数を選択」から解凍済みの nn.bin を選択してください。" }
                 val p = ProcessBuilder(executable.absolutePath).directory(context.filesDir).redirectErrorStream(true).start()

@@ -58,6 +58,19 @@ jobs:
           cp engine/source/YaneuraOu-by-gcc "$dest/libyaneuraou.so"
           readelf -h "$dest/libyaneuraou.so" | grep AArch64
           cp engine/Copying.txt mobile/android/app/src/main/assets/YaneuraOu-Copying.txt 2>/dev/null || true
+      - name: Bundle Suisho5 evaluation
+        run: |
+          curl --fail --location --retry 3 https://github.com/yaneurao/YaneuraOu/releases/download/suisho5/Suisho5.7z -o "$RUNNER_TEMP/Suisho5.7z"
+          7z x "$RUNNER_TEMP/Suisho5.7z" -o"$RUNNER_TEMP/suisho5" -y
+          eval_file=$(find "$RUNNER_TEMP/suisho5" -type f -name nn.bin -print -quit)
+          test -n "$eval_file"
+          test "$(stat -c%s "$eval_file")" = 64217066
+          dest=mobile/android/app/src/main/assets/eval
+          mkdir -p "$dest"
+          cp "$eval_file" "$dest/nn.bin"
+          printf 'FV_SCALE = 24\n' > "$dest/eval_options.txt"
+          cp engine/Copying.txt "$dest/COPYING" 
+          printf '%s\n' 'Suisho5 evaluation: TayaYan; GPLv3; https://github.com/yaneurao/YaneuraOu/releases/tag/suisho5' 'Engine source: https://github.com/yaneurao/YaneuraOu/tree/eb2856f91e6088e5b8c1216e3d84d0563f7cd85f' 'Evaluation source: https://github.com/HiraokaTakuya/get_suisho5_nn' > "$dest/NOTICE.txt"
       - uses: gradle/actions/setup-gradle@v4
       - name: Build standalone APK
         working-directory: mobile/android
@@ -77,6 +90,12 @@ jobs:
         run: |
           mkdir -p release
           cp mobile/android/app/build/outputs/apk/release/app-release.apk release/KifuCommentLab-v0.1.0-mobile.apk
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile('release/KifuCommentLab-v0.1.0-mobile.apk') as z:
+              assert z.getinfo('assets/eval/nn.bin').file_size == 64217066
+              assert z.getinfo('lib/arm64-v8a/libyaneuraou.so').file_size > 0
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: KifuCommentLab-Android
@@ -88,7 +107,7 @@ jobs:
           tag=v0.1.0-mobile
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" release/*.apk --clobber
-            gh release edit "$tag" --prerelease=false --draft=false --latest --title "Kifu Comment Lab Mobile v0.1.0" --notes "Android ARM64 APK. Includes YaneuraOu USI engine and local evaluation import. Suisho evaluation file must be supplied separately. Development signing; Android real-device verification pending. iOS binary not included."
+            gh release edit "$tag" --prerelease=false --draft=false --latest --title "Kifu Comment Lab Mobile v0.1.0" --notes "Android ARM64 APK. Includes YaneuraOu USI engine and bundled Suisho5 evaluation (GPLv3); no manual import required. Engine source: https://github.com/yaneurao/YaneuraOu/tree/eb2856f91e6088e5b8c1216e3d84d0563f7cd85f ; evaluation source: https://github.com/HiraokaTakuya/get_suisho5_nn . Development signing; Android real-device verification pending. iOS binary not included."
           else
-            gh release create "$tag" release/*.apk --target "$GITHUB_SHA" --latest --title "Kifu Comment Lab Mobile v0.1.0" --notes "Android ARM64 APK. Includes YaneuraOu USI engine and local evaluation import. Suisho evaluation file must be supplied separately. Development signing; Android real-device verification pending. iOS binary not included."
+            gh release create "$tag" release/*.apk --target "$GITHUB_SHA" --latest --title "Kifu Comment Lab Mobile v0.1.0" --notes "Android ARM64 APK. Includes YaneuraOu USI engine and bundled Suisho5 evaluation (GPLv3); no manual import required. Engine source: https://github.com/yaneurao/YaneuraOu/tree/eb2856f91e6088e5b8c1216e3d84d0563f7cd85f ; evaluation source: https://github.com/HiraokaTakuya/get_suisho5_nn . Development signing; Android real-device verification pending. iOS binary not included."
           fi
