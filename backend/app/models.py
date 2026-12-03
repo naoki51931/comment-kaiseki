@@ -161,7 +161,7 @@ class GameSkillAnalysis(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    game_id: Mapped[int] = mapped_column(ForeignKey("games.id", ondelete="CASCADE"), index=True)
+    game_id: Mapped[int] = mapped_column(ForeignKey("games.id", ondelete="CASCADE"))
     played_at: Mapped[date] = mapped_column(Date, index=True)
     estimated_rating: Mapped[int] = mapped_column(Integer)
     estimated_rank: Mapped[str] = mapped_column(String(20))
