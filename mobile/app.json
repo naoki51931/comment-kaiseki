@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "Kifu Comment Lab",
+    "slug": "kifu-comment-lab",
+    "version": "0.1.0",
+    "android": {
+      "package": "com.kifucommentlab.mobile",
+      "versionCode": 1
+    },
+    "ios": {
+      "bundleIdentifier": "com.kifucommentlab.mobile",
+      "supportsTablet": true,
+      "buildNumber": "1"
+    },
+    "icon": "./assets/icon.png"
+  }
+}

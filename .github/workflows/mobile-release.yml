@@ -1,0 +1,117 @@
+name: Mobile release
+on:
+  push:
+    branches: [mobile-offline]
+    paths: ['mobile/**', '.github/workflows/mobile-release.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: mobile-release
+  cancel-in-progress: false
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Verify preinstalled Android SDK
+        run: |
+          test -d "$ANDROID_HOME/platforms/android-36"
+          test -d "$ANDROID_HOME/build-tools/36.0.0"
+          ls "$ANDROID_HOME/ndk"
+      - name: Install and test
+        working-directory: mobile
+        run: |
+          npm install --no-audit --no-fund
+          npm test
+          npx expo prebuild --platform android --non-interactive
+      - name: Register Android native module
+        working-directory: mobile
+        run: |
+          dest=android/app/src/main/java/com/kifucommentlab/mobile
+          cp native/android/*.kt "$dest/"
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('android/app/src/main/java/com/kifucommentlab/mobile/MainApplication.kt')
+          s=p.read_text()
+          marker='PackageList(this).packages.apply {'
+          assert s.count(marker)==1, 'Unexpected Expo package registration template'
+          p.write_text(s.replace(marker, marker+'\n              add(SuishoEnginePackage())'))
+          PY
+      - name: Build and package ARM64 engine
+        run: |
+          git clone https://github.com/yaneurao/YaneuraOu.git engine
+          git -C engine checkout eb2856f91e6088e5b8c1216e3d84d0563f7cd85f
+          NDK=$(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          CXX="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang++"
+          sed -i 's/-lpthread//g' engine/source/Makefile
+          make -C engine/source -j2 normal COMPILER="$CXX" TARGET_CPU=ARMV8 YANEURAOU_EDITION=YANEURAOU_ENGINE_NNUE EXTRA_LDFLAGS=-static-libstdc++
+          dest=mobile/android/app/src/main/jniLibs/arm64-v8a
+          mkdir -p "$dest"
+          cp engine/source/YaneuraOu-by-gcc "$dest/libyaneuraou.so"
+          readelf -h "$dest/libyaneuraou.so" | grep AArch64
+          cp engine/Copying.txt mobile/android/app/src/main/assets/YaneuraOu-Copying.txt 2>/dev/null || true
+      - name: Bundle Suisho5 evaluation
+        run: |
+          curl --fail --location --retry 3 https://github.com/yaneurao/YaneuraOu/releases/download/suisho5/Suisho5.7z -o "$RUNNER_TEMP/Suisho5.7z"
+          7z x "$RUNNER_TEMP/Suisho5.7z" -o"$RUNNER_TEMP/suisho5" -y
+          eval_file=$(find "$RUNNER_TEMP/suisho5" -type f -name nn.bin -print -quit)
+          test -n "$eval_file"
+          test "$(stat -c%s "$eval_file")" = 64217066
+          dest=mobile/android/app/src/main/assets/eval
+          mkdir -p "$dest"
+          cp "$eval_file" "$dest/nn.bin"
+          printf 'FV_SCALE = 24\n' > "$dest/eval_options.txt"
+          cp engine/Copying.txt "$dest/COPYING" 
+          printf '%s\n' 'Suisho5 evaluation: TayaYan; GPLv3; https://github.com/yaneurao/YaneuraOu/releases/tag/suisho5' 'Engine source: https://github.com/yaneurao/YaneuraOu/tree/eb2856f91e6088e5b8c1216e3d84d0563f7cd85f' 'Evaluation source: https://github.com/HiraokaTakuya/get_suisho5_nn' > "$dest/NOTICE.txt"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Configure Maven Central mirror
+        run: |
+          mkdir -p "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+          cp mobile/gradle/central-mirror.init.gradle "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d/central-mirror.init.gradle"
+      - name: Build standalone APK
+        working-directory: mobile/android
+        shell: bash
+        run: |
+          set -o pipefail
+          for attempt in 1 2 3 4; do
+            if ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a -Pexpo.useLegacyPackaging=true 2>&1 | tee "$RUNNER_TEMP/gradle-build.log"; then
+              exit 0
+            fi
+            if ! grep -Eiq '429|Too Many Requests' "$RUNNER_TEMP/gradle-build.log" || [ "$attempt" -eq 4 ]; then
+              exit 1
+            fi
+            sleep "$((attempt * 90))"
+          done
+      - name: Prepare APK
+        run: |
+          mkdir -p release
+          cp mobile/android/app/build/outputs/apk/release/app-release.apk release/KifuCommentLab-v0.1.0-mobile.apk
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile('release/KifuCommentLab-v0.1.0-mobile.apk') as z:
+              assert z.getinfo('assets/eval/nn.bin').file_size == 64217066
+              assert z.getinfo('lib/arm64-v8a/libyaneuraou.so').file_size > 0
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KifuCommentLab-Android
+          path: release/*.apk
+      - name: Publish stable GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=v0.1.0-mobile
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" release/*.apk --clobber
+            gh release edit "$tag" --prerelease=false --draft=false --latest --title "Kifu Comment Lab Mobile v0.1.0" --notes "Android ARM64 APK. Includes YaneuraOu USI engine and bundled Suisho5 evaluation (GPLv3); no manual import required. Engine source: https://github.com/yaneurao/YaneuraOu/tree/eb2856f91e6088e5b8c1216e3d84d0563f7cd85f ; evaluation source: https://github.com/HiraokaTakuya/get_suisho5_nn . Development signing; Android real-device verification pending. iOS binary not included."
+          else
+            gh release create "$tag" release/*.apk --target "$GITHUB_SHA" --latest --title "Kifu Comment Lab Mobile v0.1.0" --notes "Android ARM64 APK. Includes YaneuraOu USI engine and bundled Suisho5 evaluation (GPLv3); no manual import required. Engine source: https://github.com/yaneurao/YaneuraOu/tree/eb2856f91e6088e5b8c1216e3d84d0563f7cd85f ; evaluation source: https://github.com/HiraokaTakuya/get_suisho5_nn . Development signing; Android real-device verification pending. iOS binary not included."
+          fi
